@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dockyard
+GenericName=Docker Client
+Comment=Lightweight desktop client for Docker Engine
+Exec=dockyard
+Icon=dockyard
+Terminal=false
+Categories=Development;Utility;
+Keywords=docker;containers;images;compose;
+StartupWMClass=dockyard
