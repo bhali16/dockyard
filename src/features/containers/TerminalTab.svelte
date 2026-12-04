@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Terminal } from '@xterm/xterm';
   import { FitAddon } from '@xterm/addon-fit';
   import '@xterm/xterm/css/xterm.css';
@@ -9,6 +9,7 @@
 
   let { id, running }: { id: string; running: boolean } = $props();
   let host: HTMLDivElement;
+  let reconnectBtn = $state<HTMLButtonElement>();
   let phase = $state<'idle' | 'running' | 'exited' | 'error'>('idle');
   let message = $state('');
   let term: Terminal;
@@ -27,6 +28,23 @@
     session = null;
   }
 
+  /** Nearest selected tab button in an ancestor (the detail pane's tab bar). */
+  function activeTab(): HTMLElement | null {
+    for (let el = host.parentElement; el; el = el.parentElement) {
+      const t = el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (t) return t;
+    }
+    return null;
+  }
+
+  /** Leave xterm when the session ends so keyboard focus is not trapped. */
+  async function ended() {
+    session = null;
+    term.blur();
+    await tick();
+    reconnectBtn?.focus();
+  }
+
   function start() {
     closeSession();
     const my = gen;
@@ -36,8 +54,8 @@
     execStart(id, term.cols, term.rows, (ev) => {
       if (my !== gen) return;
       if (ev.type === 'output') term.write(b64(ev.data));
-      else if (ev.type === 'exit') { phase = 'exited'; message = ev.code == null ? 'Session ended' : `Exited with code ${ev.code}`; session = null; }
-      else { phase = 'error'; message = ev.error.message; session = null; }
+      else if (ev.type === 'exit') { phase = 'exited'; message = ev.code == null ? 'Session ended' : `Exited with code ${ev.code}`; void ended(); }
+      else { phase = 'error'; message = ev.error.message; void ended(); }
     }).then(
       (sid) => { if (my !== gen || destroyed) void streamCancel(sid).catch(() => {}); else { session = sid; term.focus(); } },
       (e) => { if (my === gen) { phase = 'error'; message = errorMessage(e); } },
@@ -51,6 +69,8 @@
     term.open(host);
     term.attachCustomKeyEventHandler((e) => {
       if (e.type === 'keydown' && e.ctrlKey && e.shiftKey) {
+        // Escape hatch: plain Tab belongs to the shell, Ctrl+Shift+Tab returns focus to the tab bar.
+        if (e.code === 'Tab') { term.blur(); activeTab()?.focus(); return false; }
         if (e.code === 'KeyC') { const s = term.getSelection(); if (s) void navigator.clipboard.writeText(s).catch((er) => toast('error', errorMessage(er))); return false; }
         if (e.code === 'KeyV') { void navigator.clipboard.readText().then((t) => term.paste(t)).catch((er) => toast('error', errorMessage(er))); return false; }
       }
@@ -77,7 +97,7 @@
   {:else if phase === 'exited' || phase === 'error'}
     <div class="msg" class:err-text={phase === 'error'}>
       {message}
-      <button class="btn" onclick={start} disabled={!running}>Reconnect</button>
+      <button class="btn" bind:this={reconnectBtn} onclick={start} disabled={!running}>Reconnect</button>
     </div>
   {/if}
 </div>
