@@ -4,7 +4,10 @@ A fast, minimal Linux desktop client for an **existing** Docker Engine. Built wi
 
 Dockyard is a client only. It does not ship a daemon, VM, Kubernetes or cloud features.
 
-> "Dockyard" is a working name. Choose the final name and license before any public release. The repository currently uses MIT as a placeholder.
+[![ci](https://github.com/bhali16/dockyard/actions/workflows/ci.yml/badge.svg)](https://github.com/bhali16/dockyard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+> Dockyard is an independent project and is not affiliated with or endorsed by Docker, Inc.
 
 ## Features
 - **Containers:** list all/running/stopped with state, health, ports and uptime; start, stop, restart, pause, unpause and remove (never forced); run an image with env, ports, mounts and a command; open published HTTP ports; copy ID; inspect, with env values redacted by default.
@@ -18,6 +21,14 @@ Dockyard is a client only. It does not ship a daemon, VM, Kubernetes or cloud fe
 - **Builds:** `docker buildx build` (falls back to `docker build`) from a chosen context, with streamed output and cancel. History only covers builds started in this session.
 - **Cleanup:** preview by category with nothing selected by default, then an explicit confirmation. Execution uses the daemon's prune APIs and reports the space the daemon actually reclaimed, with errors per category. Named volumes and unused-but-tagged images are never pruned.
 - **Live updates:** daemon events are coalesced every 250 ms, with automatic reconnect and backoff.
+
+## Quick install (Arch / Omarchy)
+```bash
+git clone https://github.com/bhali16/dockyard.git
+cd dockyard/packaging/arch
+makepkg -si      # add -d if Rust/Node come from rustup/mise rather than pacman
+```
+This installs `/usr/bin/dockyard`, a desktop entry and an icon, so Dockyard appears in the app launcher. No prebuilt binaries are published yet.
 
 ## Requirements (Arch / Omarchy)
 ```bash
@@ -37,11 +48,6 @@ npm run check && npm run build    # frontend type check + bundle
 (cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
 npx tauri build --no-bundle       # release binary: src-tauri/target/release/dockyard
 ```
-Arch package for the native architecture:
-```bash
-cd packaging/arch && makepkg -si
-```
-This installs `/usr/bin/dockyard`, a desktop entry and an icon, so Dockyard appears in the Omarchy launcher.
 
 ## Docker endpoint resolution
 1. Socket path set in Settings.
@@ -82,6 +88,7 @@ Docker events ─► streams/events.rs (250 ms coalescing, reconnect backoff) �
 - Image platform comes from per-image inspect (8 at a time). It is slow only with very large image counts.
 - Shell-less image detection relies on exec error text or exit code 126/127.
 - No virtualization of large tables. Log DOM is capped instead.
+- The container status text ("Up 3 minutes") refreshes on daemon events or a manual Refresh, not on a timer.
 - No frontend unit tests yet. Rust has 51 unit tests plus 2 ignored live smoke tests (`cargo test -- --ignored`, needs Docker access).
 
 ## Measured performance (release build, aarch64, Omarchy/Hyprland, empty daemon)
@@ -92,3 +99,9 @@ Docker events ─► streams/events.rs (250 ms coalescing, reconnect backoff) �
 | CPU (lifetime avg incl. startup, 15 s) | < 1 % idle | ~1 % per process |
 
 Most of the memory is WebKitGTK itself. These numbers are with no containers. Re-measure with real workloads.
+
+## Contributing
+Issues and pull requests are welcome. Before opening a PR, run the checks under "Develop / build". CI runs them on x86_64 and arm64.
+
+## License
+[MIT](LICENSE) © 2026 Waqar Ahmad Khan
